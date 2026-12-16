@@ -1,0 +1,5 @@
+# Without the slash: also ignores the node_modules symlink that acceptance runs create in a checkout.
+node_modules
+dist/
+.pytest_tmp/
+.tmp/
