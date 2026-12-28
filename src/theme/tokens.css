@@ -116,6 +116,7 @@
   --t-tag-tracking: 0.4px;
 
   /* layers: a tooltip is drawn on <body>, so it sits over the sheets it is shown in (and under the toasts) */
+  --z-menu: 40; /* header menus: over page content, whose own layers (field labels, sticky rows) are small numbers */
   --z-sheet: 50;
   --z-tooltip: 60;
   --z-toast: 70;

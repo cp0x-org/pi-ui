@@ -39,7 +39,7 @@ The header pairs the official cp0x SVG logo, linked to `homeHref`, with the prod
 
 ```tsx
 import type {ReactNode} from "react";
-import {AppShell, Icon} from "@cp0x/pi-ui";
+import {AppShell, cp0xNav, Icon} from "@cp0x/pi-ui";
 import "@cp0x/pi-ui/style.css";
 
 export function Layout({children, walletControl, ethDonationAddress}: {
@@ -53,8 +53,7 @@ export function Layout({children, walletControl, ethDonationAddress}: {
       homeHref="/"
       nav={[
         {label: "Savings", href: "/", active: true},
-        {label: "Interfaces", href: "https://pi.cp0x.com/#interfaces"},
-        {label: "Referrals", href: "https://cp0x.com/"},
+        ...cp0xNav("en"),
       ]}
       actions={walletControl}
       footerLinks={[{label: "Open source", href: "https://github.com/cp0x-org"}]}
@@ -66,6 +65,8 @@ export function Layout({children, walletControl, ethDonationAddress}: {
   );
 }
 ```
+
+A `nav` entry is either a link or a group, `{label, items}`. A group renders as a button with a down chevron that opens a dropdown of its links; in the phone menu it expands in place. `cp0xNav(locale)` returns the four dropdowns every cp0x interface shares: Permissionless, Tools, Dashboards and Explore cp0x. They mirror the More menu of cp0x.com and are translated into English, Russian and Chinese; the locale defaults to English.
 
 ## Preview
 
