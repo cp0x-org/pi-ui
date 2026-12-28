@@ -1,11 +1,28 @@
-import {useEffect, useId, useRef, useState, type ReactNode} from "react";
+import {useEffect, useId, useRef, useState, type ReactNode, type RefObject} from "react";
 import {IconButton} from "../ui/Button.js";
+import {Icon} from "../ui/Icon.js";
 import {useBreakpoint} from "../ui/breakpoint.js";
 import {cx} from "../ui/cx.js";
 import {Cp0xLogo} from "./Cp0xLogo.js";
 import s from "./AppShell.module.css";
 
-type NavLink = {label: string; href: string; active?: boolean; newTab?: boolean};
+export type NavLink = {
+  label: string;
+  href: string;
+  active?: boolean;
+  newTab?: boolean;
+  /** Image URL shown before the label in a dropdown; the label's first letter stands in if it fails to load. */
+  icon?: string;
+  /** Second line under the label in a dropdown. */
+  description?: string;
+};
+/** A header entry that opens a dropdown of links; it shows a down chevron next to its label. */
+export type NavGroup = {label: string; items: NavLink[]};
+export type NavItem = NavLink | NavGroup;
+
+function isGroup(item: NavItem): item is NavGroup {
+  return "items" in item;
+}
 
 const NEW_TAB = {target: "_blank", rel: "noopener noreferrer"} as const;
 
@@ -34,7 +51,7 @@ const DEFAULT_LABELS: ShellLabels = {
 export interface AppShellProps {
   product: string;
   homeHref?: string;
-  nav: NavLink[];
+  nav: NavItem[];
   actions?: ReactNode;
   footerLinks?: {label: string; href: string; newTab?: boolean}[];
   donate?: {label: string; address: string}[];
@@ -43,40 +60,63 @@ export interface AppShellProps {
   children: ReactNode;
 }
 
-function NavLinks({nav, labels, onSelect}: {nav: NavLink[]; labels: ShellLabels; onSelect?: () => void}) {
-  return nav.map(({label, href, active, newTab}) => (
-    <a key={`${href}:${label}`} className={s.navLink} href={href} {...(newTab ? NEW_TAB : {})} aria-label={newTab && labels.newTab ? labels.newTab(label) : undefined} aria-current={active ? "page" : undefined} onClick={onSelect}>
-      {label}
-    </a>
-  ));
+/** The 36 px tile before a dropdown link: its image, or the label's first letter when there is none or it fails. */
+function NavIcon({icon, label}: {icon?: string; label: string}) {
+  const [failed, setFailed] = useState(false);
+  const showImage = icon !== undefined && !failed;
+  return (
+    <span className={cx(s.itemIcon, showImage && s.itemIconImage)} aria-hidden="true">
+      {showImage ? (
+        <img src={icon} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
+      ) : (
+        (label.replace(/^\./, "").trim()[0] ?? "?").toUpperCase()
+      )}
+    </span>
+  );
 }
 
-function MobileNavigation({nav, labels}: {nav: NavLink[]; labels: ShellLabels}) {
-  const [open, setOpen] = useState(false);
-  const menuId = useId();
-  const trigger = useRef<HTMLButtonElement>(null);
-  const menu = useRef<HTMLElement>(null);
+function NavLinks({nav, labels, onSelect}: {nav: NavLink[]; labels: ShellLabels; onSelect?: () => void}) {
+  return nav.map(({label, href, active, newTab, icon, description}) => {
+    const rich = icon !== undefined || description !== undefined;
+    return (
+      <a key={`${href}:${label}`} className={cx(s.navLink, rich && s.richLink)} href={href} {...(newTab ? NEW_TAB : {})} aria-label={newTab && labels.newTab ? labels.newTab(label) : undefined} aria-current={active ? "page" : undefined} onClick={onSelect}>
+        {rich ? (
+          <>
+            <NavIcon icon={icon} label={label} />
+            <span className={s.itemText}>
+              <span className={s.itemTitle}>{label}</span>
+              {description && <span className={s.itemDescription}>{description}</span>}
+            </span>
+          </>
+        ) : (
+          label
+        )}
+      </a>
+    );
+  });
+}
 
-  // The sticky header keeps an open menu over the page, so it closes three ways: Escape (focus goes
-  // back to the button), a press outside it, and keyboard focus moving outside it (focus stays where
-  // it went). Presses and focus inside the menu or on its button leave it open; the button still
-  // toggles the menu on click.
+/**
+ * An open menu closes three ways: Escape (focus goes back to its button), a press outside it, and
+ * keyboard focus moving outside it (focus stays where it went). Presses and focus inside the menu or
+ * on its button leave it open; the button still toggles the menu on click.
+ */
+function useDismiss(open: boolean, close: () => void, trigger: RefObject<HTMLElement | null>, menu: RefObject<HTMLElement | null>) {
   useEffect(() => {
     if (!open) return;
+    const inside = (target: EventTarget | null) =>
+      target instanceof Node && (menu.current?.contains(target) || trigger.current?.contains(target));
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== "Escape" || event.defaultPrevented) return;
-      setOpen(false);
+      event.preventDefault();
+      close();
       trigger.current?.focus();
     }
     function onPointerDown(event: PointerEvent) {
-      const target = event.target as Node | null;
-      if (!target || menu.current?.contains(target) || trigger.current?.contains(target)) return;
-      setOpen(false);
+      if (event.target && !inside(event.target)) close();
     }
     function onFocusIn(event: FocusEvent) {
-      const target = event.target as Node | null;
-      if (!target || menu.current?.contains(target) || trigger.current?.contains(target)) return;
-      setOpen(false);
+      if (event.target && !inside(event.target)) close();
     }
     window.addEventListener("keydown", onKeyDown);
     document.addEventListener("focusin", onFocusIn);
@@ -86,7 +126,97 @@ function MobileNavigation({nav, labels}: {nav: NavLink[]; labels: ShellLabels}) 
       document.removeEventListener("focusin", onFocusIn);
       document.removeEventListener("pointerdown", onPointerDown);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+}
+
+/** How long the pointer may be off a dropdown before it closes: enough to cross the gap to the panel. */
+const HOVER_CLOSE_MS = 150;
+
+/**
+ * Desktop dropdown: a button with a down chevron and a panel of links under it. A mouse opens it by
+ * hovering and closes it by leaving; the keyboard and touch toggle it with the button.
+ */
+function NavDropdown({group, labels}: {group: NavGroup; labels: ShellLabels}) {
+  const [open, setOpen] = useState(false);
+  const menuId = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** The pointer type of the press that led to the latest click; a mouse click must not close what its hover opened. */
+  const pressedWith = useRef<string | null>(null);
+  useDismiss(open, () => setOpen(false), trigger, menu);
+
+  function cancelClose() {
+    if (closeTimer.current !== null) clearTimeout(closeTimer.current);
+    closeTimer.current = null;
+  }
+  useEffect(() => cancelClose, []);
+
+  return (
+    <div
+      className={s.group}
+      onPointerEnter={(event) => {
+        if (event.pointerType !== "mouse") return;
+        cancelClose();
+        setOpen(true);
+      }}
+      onPointerLeave={(event) => {
+        if (event.pointerType !== "mouse") return;
+        cancelClose();
+        closeTimer.current = setTimeout(() => setOpen(false), HOVER_CLOSE_MS);
+      }}
+    >
+      <button
+        ref={trigger}
+        type="button"
+        className={cx(s.navLink, s.groupTrigger)}
+        aria-expanded={open}
+        aria-controls={menuId}
+        onPointerDown={(event) => {
+          pressedWith.current = event.pointerType;
+        }}
+        onClick={() => {
+          const byMouse = pressedWith.current === "mouse";
+          pressedWith.current = null;
+          cancelClose();
+          setOpen((wasOpen) => byMouse || !wasOpen);
+        }}
+      >
+        {group.label}
+        <Icon name="chevronDown" size={14} className={s.chevron} />
+      </button>
+      <div ref={menu} id={menuId} className={cx(s.menu, s.groupMenu)} hidden={!open}>
+        <NavLinks nav={group.items} labels={labels} onSelect={() => setOpen(false)} />
+      </div>
+    </div>
+  );
+}
+
+/** Phone menu section: the group's label expands its links in place, one section at a time. */
+function MobileNavGroup({group, labels, open, onToggle, onSelect}: {group: NavGroup; labels: ShellLabels; open: boolean; onToggle: () => void; onSelect: () => void}) {
+  const listId = useId();
+  return (
+    <>
+      <button type="button" className={cx(s.navLink, s.groupTrigger)} aria-expanded={open} aria-controls={listId} onClick={onToggle}>
+        {group.label}
+        <Icon name="chevronDown" size={14} className={s.chevron} />
+      </button>
+      <div id={listId} className={s.groupItems} hidden={!open}>
+        <NavLinks nav={group.items} labels={labels} onSelect={onSelect} />
+      </div>
+    </>
+  );
+}
+
+function MobileNavigation({nav, labels}: {nav: NavItem[]; labels: ShellLabels}) {
+  const [open, setOpen] = useState(false);
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
+  const menuId = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLElement>(null);
+  // The sticky header keeps an open menu over the page, so it has to be dismissable from anywhere.
+  useDismiss(open, () => setOpen(false), trigger, menu);
 
   return (
     <div className={s.mobileNav}>
@@ -102,7 +232,20 @@ function MobileNavigation({nav, labels}: {nav: NavLink[]; labels: ShellLabels}) 
         }}
       />
       <nav ref={menu} id={menuId} className={s.menu} aria-label={labels.nav} hidden={!open}>
-        <NavLinks nav={nav} labels={labels} onSelect={() => setOpen(false)} />
+        {nav.map((item) =>
+          isGroup(item) ? (
+            <MobileNavGroup
+              key={`group:${item.label}`}
+              group={item}
+              labels={labels}
+              open={openGroup === item.label}
+              onToggle={() => setOpenGroup((current) => (current === item.label ? null : item.label))}
+              onSelect={() => setOpen(false)}
+            />
+          ) : (
+            <NavLinks key={`${item.href}:${item.label}`} nav={[item]} labels={labels} onSelect={() => setOpen(false)} />
+          ),
+        )}
       </nav>
     </div>
   );
@@ -225,7 +368,13 @@ export function AppShell({product, homeHref = "/", nav, actions, footerLinks, do
         </div>
         {!compact && (
           <nav className={s.desktopNav} aria-label={labels.nav}>
-            <NavLinks nav={nav} labels={labels} />
+            {nav.map((item) =>
+              isGroup(item) ? (
+                <NavDropdown key={`group:${item.label}`} group={item} labels={labels} />
+              ) : (
+                <NavLinks key={`${item.href}:${item.label}`} nav={[item]} labels={labels} />
+              ),
+            )}
           </nav>
         )}
         <div className={s.actions}>

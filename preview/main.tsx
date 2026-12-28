@@ -8,6 +8,7 @@ import {
   Button,
   Card,
   Chip,
+  cp0xNav,
   CopyButton,
   Divider,
   Facts,
@@ -99,7 +100,7 @@ function AppShellPreview() {
       nav={[
         {label: "Home", href: "https://pi.cp0x.com/"},
         {label: "Interfaces", href: "#savings", active: true},
-        {label: "Referrals", href: "https://cp0x.com/"},
+        ...cp0xNav(),
       ]}
       actions={(
         <>
