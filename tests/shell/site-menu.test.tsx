@@ -24,7 +24,7 @@ describe("site menu data", () => {
     expect(menu.links.map((link) => link.href)).toEqual([
       "https://cp0x.com/",
       "https://cp0x.com/forprojects",
-      "https://cp0x.com/reports",
+      "https://cp0x.com/docs/reports/2025",
       "https://pi.cp0x.com",
       "https://cp0x.com/delegations",
       "https://cp0x.com/staking",

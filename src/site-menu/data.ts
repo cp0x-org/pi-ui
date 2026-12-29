@@ -49,7 +49,8 @@ export const SITE_LINKS: SiteMenuEntry[] = [
       ru: "Отчеты",
       zh: "报告"
     },
-    path: "/reports"
+    // The site redirects /reports to this page in its router; the server itself answers /reports with 404.
+    path: "/docs/reports/2025"
   },
   {
     id: "pi",
