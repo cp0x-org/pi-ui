@@ -41,17 +41,6 @@ module.exports = {
         this.emitFile({type: "asset", fileName: "fonts.css", source: `${css}\n`});
       },
     },
-    {
-      name: "site-menu-styles",
-      apply: "build",
-      async buildStart() {
-        // The site menu's stylesheet on its own, for a page that draws the menu without the React component
-        // (cp0x.com, Vue). The font url points at the file Vite copies next to it, as in dist/style.css.
-        const css = (await readFile(resolve(__dirname, "src/site-menu/site-menu.css"), "utf8"))
-          .replace(/"\.\.\/fonts\/([^"?]+\.woff2)\?no-inline"/g, '"./$1"');
-        this.emitFile({type: "asset", fileName: "site-menu.css", source: css});
-      },
-    },
   ],
   build: {
     lib: {
@@ -61,7 +50,6 @@ module.exports = {
         rainbowkit: resolve(__dirname, "src/rainbowkit/index.ts"),
         vite: resolve(__dirname, "src/vite/index.ts"),
         tokens: resolve(__dirname, "src/tokens.ts"),
-        "site-menu": resolve(__dirname, "src/site-menu/menu.ts"),
       },
       formats: ["es"],
       fileName: (_format, entry) => `${entry}.js`,

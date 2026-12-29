@@ -68,25 +68,14 @@ export function Layout({children, walletControl, ethDonationAddress}: {
 
 A `nav` entry is either a link or a group, `{label, items}`. A group renders as a button with a down chevron that opens a dropdown of its links; in the phone menu it expands in place. `cp0xNav(locale)` returns the four dropdowns every cp0x interface shares: Permissionless, Tools, Dashboards and Explore cp0x. They mirror the More menu of cp0x.com and are translated into English, Russian and Chinese; the locale defaults to English.
 
-## The cp0x.com menu
-
-`siteMenu` on `AppShell` draws the top menu of cp0x.com in the header instead of `nav`: Deals, For Projects, Reports, Permissionless Interfaces, Delegations, Staking and More, whose panel lists the cp0x services in four columns. On narrow screens a burger opens the same entries in a drawer. Markup, styles and behaviour are ported from the site, so every cp0x interface shows one menu.
+To show the top menu of cp0x.com instead, pass it as `menu`: the header then draws neither `nav` nor its phone menu button. The menu is the `<cp0x-site-menu>` element of [`@cp0x/site-menu`](https://github.com/cp0x-org/cp0x-site-menu), a package of its own.
 
 ```tsx
-<AppShell product="Morpho" siteMenu={{locale: "zh-CN"}} actions={walletControl}>
-  {children}
-</AppShell>
+import "@cp0x/site-menu";
+import type {} from "@cp0x/site-menu/react";
+
+<AppShell product="Morpho" menu={<cp0x-site-menu locale={locale} />}>
 ```
-
-`locale` picks English, Russian or Chinese. `mobileBelow` (default 960, as on the site) is the viewport width up to which the burger replaces the links; raise it when the interface's own header controls leave less room. The site's pages open in a new tab unless `newTab` is false. Icons are loaded from `https://cp0x.com/uploads/icons/`.
-
-The menu also works outside the shell and outside React:
-
-- `SiteMenu` is the component on its own, for a header that is a flex row and a positioned box.
-- `@cp0x/pi-ui/site-menu` exports `siteMenu(locale, {origin})`, the entries as plain data with no React import. With `origin: ""` the links are relative, for cp0x.com itself.
-- `@cp0x/pi-ui/site-menu.css` is the menu's stylesheet alone.
-
-Update `src/site-menu/data.ts` when the site's menu changes.
 
 ## Preview
 
