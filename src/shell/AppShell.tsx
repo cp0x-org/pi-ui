@@ -3,7 +3,6 @@ import {IconButton} from "../ui/Button.js";
 import {Icon} from "../ui/Icon.js";
 import {useBreakpoint} from "../ui/breakpoint.js";
 import {cx} from "../ui/cx.js";
-import {SiteMenu, type SiteMenuProps} from "../site-menu/SiteMenu.js";
 import {Cp0xLogo} from "./Cp0xLogo.js";
 import s from "./AppShell.module.css";
 
@@ -52,13 +51,13 @@ const DEFAULT_LABELS: ShellLabels = {
 export interface AppShellProps {
   product: string;
   homeHref?: string;
-  /** The interface's own header entries. Not drawn when `siteMenu` is set. */
+  /** The interface's own header entries. Not drawn when `menu` is set. */
   nav?: NavItem[];
   /**
-   * Draws the top menu of cp0x.com in the header instead of `nav`: its links, the "More" panel and the
-   * phone drawer, the same in every cp0x interface. Pass the interface locale.
+   * A menu that draws itself, put in the header instead of `nav` and its phone menu button: the
+   * `<cp0x-site-menu>` element of `@cp0x/site-menu`, the top menu of cp0x.com.
    */
-  siteMenu?: SiteMenuProps;
+  menu?: ReactNode;
   actions?: ReactNode;
   footerLinks?: {label: string; href: string; newTab?: boolean}[];
   donate?: {label: string; address: string}[];
@@ -349,7 +348,7 @@ function ShellFooter({
   );
 }
 
-export function AppShell({product, homeHref = "/", nav = [], siteMenu, actions, footerLinks, donate, socials, labels = DEFAULT_LABELS, children}: AppShellProps) {
+export function AppShell({product, homeHref = "/", nav = [], menu, actions, footerLinks, donate, socials, labels = DEFAULT_LABELS, children}: AppShellProps) {
   const compact = useBreakpoint() !== "desktop";
   const root = useRef<HTMLDivElement>(null);
   const header = useRef<HTMLElement>(null);
@@ -373,8 +372,8 @@ export function AppShell({product, homeHref = "/", nav = [], siteMenu, actions, 
           <a className={s.wordmark} href={homeHref}><Cp0xLogo /></a>
           <span className={s.product}>{product}</span>
         </div>
-        {siteMenu && <SiteMenu {...siteMenu} />}
-        {!siteMenu && !compact && (
+        {menu}
+        {menu === undefined && !compact && (
           <nav className={s.desktopNav} aria-label={labels.nav}>
             {nav.map((item) =>
               isGroup(item) ? (
@@ -387,7 +386,7 @@ export function AppShell({product, homeHref = "/", nav = [], siteMenu, actions, 
         )}
         <div className={s.actions}>
           {actions}
-          {!siteMenu && compact && <MobileNavigation nav={nav} labels={labels} />}
+          {menu === undefined && compact && <MobileNavigation nav={nav} labels={labels} />}
         </div>
       </header>
       <main className={s.main}>{children}</main>

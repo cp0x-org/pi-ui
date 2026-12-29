@@ -8,7 +8,7 @@
 }
 
 .header {
-  /* the full-width panel of the site menu hangs under the header */
+  /* a menu passed as `menu` hangs its full-width panel under the header */
   position: relative;
   display: flex;
   flex: none;
