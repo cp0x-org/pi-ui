@@ -8,6 +8,8 @@
 }
 
 .header {
+  /* the full-width panel of the site menu hangs under the header */
+  position: relative;
   display: flex;
   flex: none;
   align-items: center;
