@@ -98,6 +98,35 @@ describe("AppShell with the site menu", () => {
     expect(document.querySelector(".mobile-nav")).toBeNull();
   });
 
+  it("carries the keyboard into the drawer and back: Enter, Tab, Escape", () => {
+    renderShell(800);
+    const burger = screen.getByRole("button", {name: "More"});
+    burger.focus();
+    fireEvent.keyDown(burger, {key: "Enter"});
+    expect(document.querySelector(".mobile-nav")).not.toBeNull();
+    expect(document.documentElement.style.overflow).toBe("hidden");
+
+    fireEvent.keyDown(burger, {key: "Tab"});
+    const deals = screen.getByRole("link", {name: "Deals"});
+    expect(document.activeElement).toBe(deals);
+
+    // Tab past either end of the drawer comes back to the burger.
+    fireEvent.keyDown(deals, {key: "Tab", shiftKey: true});
+    expect(document.activeElement).toBe(burger);
+    const stops = document.querySelectorAll<HTMLElement>(".mobile-nav a[href], .mobile-nav button");
+    const last = stops[stops.length - 1];
+    last.focus();
+    fireEvent.keyDown(last, {key: "Tab"});
+    expect(document.activeElement).toBe(burger);
+
+    deals.focus();
+    fireEvent.keyDown(deals, {key: "Escape"});
+    expect(document.querySelector(".mobile-nav")).toBeNull();
+    expect(burger.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(burger);
+    expect(document.documentElement.style.overflow).toBe("");
+  });
+
   it("leaves out the interface's own nav and its phone menu button", () => {
     installMatchMedia(390);
     render(

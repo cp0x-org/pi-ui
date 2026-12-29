@@ -2,7 +2,10 @@
  * The top menu of cp0x.com as a React component: the header links, the "More" entry with its
  * full-width panel, and on phones the burger with the drawer. Markup, class names and behaviour are
  * ported from cp0x-org/cp0x-com (vue/src/pages/front/layout.vue and components/MoreMenu.vue): hover
- * opens the panel, leaving closes it after 160 ms, a click toggles it, Escape closes it.
+ * opens the panel, leaving closes it after 160 ms, a click toggles it, Escape closes it. The drawer is
+ * portaled to the body, so the component carries the keyboard across: Tab on the open burger enters
+ * the drawer, Tab past either end of the drawer comes back to the burger, Escape closes the drawer
+ * and returns focus to the burger.
  *
  * Put it in a header that is a flex row and a positioned box (the panel hangs under that header):
  * the links come where the component stands, the burger moves to the end of the row.
@@ -191,6 +194,8 @@ export function SiteMenu({locale, origin, iconBase, mobileBelow = 960, newTab = 
   const [drawerTop, setDrawerTop] = useState(0);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const burger = useRef<HTMLDivElement>(null);
+  const drawerBox = useRef<HTMLDivElement>(null);
+  const drawerStops = () => Array.from(drawerBox.current?.querySelectorAll<HTMLElement>("a[href], button:not([disabled])") ?? []);
 
   const openMore = () => {
     clearTimeout(closeTimer.current);
@@ -216,16 +221,21 @@ export function SiteMenu({locale, origin, iconBase, mobileBelow = 960, newTab = 
     setDrawer((wasOpen) => !wasOpen);
   };
 
+  // Escape closes whichever menu is open; after the drawer, focus goes back to the burger that opened it.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key !== "Escape") return;
+      clearTimeout(closeTimer.current);
+      setOpen(false);
+      if (!drawer) return;
+      setDrawer(false);
+      burger.current?.focus();
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-      clearTimeout(closeTimer.current);
-    };
-  }, []);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [drawer]);
+
+  useEffect(() => () => clearTimeout(closeTimer.current), []);
 
   // Each layout has its own menu: crossing the breakpoint closes the one left behind.
   useEffect(() => {
@@ -291,6 +301,14 @@ export function SiteMenu({locale, origin, iconBase, mobileBelow = 960, newTab = 
           aria-expanded={drawer}
           onClick={toggleDrawer}
           onKeyDown={(event) => {
+            if (event.key === "Tab" && !event.shiftKey && drawer) {
+              // The drawer is not next to the burger in the document: hand the focus over.
+              const first = drawerStops()[0];
+              if (!first) return;
+              event.preventDefault();
+              first.focus();
+              return;
+            }
             if (event.key !== "Enter" && event.key !== " ") return;
             event.preventDefault();
             toggleDrawer();
@@ -303,7 +321,19 @@ export function SiteMenu({locale, origin, iconBase, mobileBelow = 960, newTab = 
       </div>
       {drawer &&
         createPortal(
-          <div className="cp0x-site-menu mobile-nav is-active" style={{top: drawerTop}}>
+          <div
+            ref={drawerBox}
+            className="cp0x-site-menu mobile-nav is-active"
+            style={{top: drawerTop}}
+            onKeyDown={(event) => {
+              if (event.key !== "Tab") return;
+              const stops = drawerStops();
+              const edge = event.shiftKey ? stops[0] : stops[stops.length - 1];
+              if (document.activeElement !== edge) return;
+              event.preventDefault();
+              burger.current?.focus();
+            }}
+          >
             <div className="mobile-nav__content">
               <div className="mobile-nav__items">
                 {menu.links.map((link) => (
